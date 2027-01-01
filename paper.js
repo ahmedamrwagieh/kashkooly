@@ -151,18 +151,24 @@
 
   /* ---------- صورة خلفية للصفحة ---------- */
   var imgCache = {};
-  function drawImage(ctx, page, onReady) {
-    if (!page || !page.image) return false;
+  function getImage(page, cb) {
+    if (!page || !page.image) return null;
     var im = imgCache[page.image];
     if (!im) {
       im = new Image();
-      im.onload = function () { if (onReady) onReady(); };
-      im.onerror = function () { if (onReady) onReady(); };
+      im.onload = function () { if (cb) cb(); };
+      im.onerror = function () { if (cb) cb(); };
       im.src = page.image;
       imgCache[page.image] = im;
-      return false;
+      return null;
     }
-    if (!im.complete || !im.naturalWidth) return false;
+    if (!im.complete || !im.naturalWidth) return null;
+    return im;
+  }
+
+  function drawImage(ctx, page, onReady) {
+    var im = getImage(page, onReady);
+    if (!im) return false;
     var r = page.imageRect || { x: 0, y: 0, w: DOC.W, h: DOC.H };
     ctx.save();
     if (page.imageOpacity != null) ctx.globalAlpha = page.imageOpacity;
@@ -178,6 +184,7 @@
     render: render,
     roundRect: roundRect,
     drawImage: drawImage,
+    getImage: getImage,
     ORDER: ORDER
   };
 })();

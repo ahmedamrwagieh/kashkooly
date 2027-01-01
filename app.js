@@ -174,6 +174,17 @@
     return c.label;
   }
 
+  function thumbFor(page, scale) {
+    var c = window.Exporter.renderPage(page, scale);
+    if (page.image && window.Paper.getImage) {
+      window.Paper.getImage(page, function () {
+        var c2 = window.Exporter.renderPage(page, scale);
+        if (c.parentNode) c.parentNode.replaceChild(c2, c);
+      });
+    }
+    return c;
+  }
+
   function buildCard(p, i) {
     var card = document.createElement('div');
     card.className = 'page-card';
@@ -187,7 +198,7 @@
     num.textContent = ar(i + 1);
     thumb.appendChild(num);
 
-    var canvas = window.Exporter.renderPage(p, 0.2);
+    var canvas = thumbFor(p, 0.2);
     canvas.setAttribute('aria-hidden', 'true');
     thumb.appendChild(canvas);
 
@@ -1201,7 +1212,7 @@
       var thumb = document.createElement('div');
       thumb.className = 'nb-thumb';
       if (mine.length && window.Exporter) {
-        var c = window.Exporter.renderPage(mine[0], 0.13);
+        var c = thumbFor(mine[0], 0.13);
         c.setAttribute('aria-hidden', 'true');
         thumb.appendChild(c);
       } else {
