@@ -152,16 +152,19 @@
       state.pages = pages;
       var cur = nbs.filter(function (n) { return n.id === state.nb; })[0];
       if (els.notebookName) els.notebookName.textContent = (cur && cur.name) || 'كشكول';
-      renderNbGrid(nbs, all);
       var grid = els.pagesGrid;
       grid.innerHTML = '';
       els.emptyState.hidden = pages.length > 0;
       if (els.pagesCount) els.pagesCount.textContent = ar(pages.length) + ' صفحات';
-      if (!pages.length) return;
-      pages.forEach(function (p, i) {
-        grid.appendChild(buildCard(p, i));
+      if (!pages.length) { renderNbGrid(nbs, all); return; }
+      return preloadImages(all).then(function () {
+        renderNbGrid(nbs, all);
+        grid.innerHTML = '';
+        pages.forEach(function (p, i) {
+          grid.appendChild(buildCard(p, i));
+        });
+        updateStorageInfo();
       });
-      updateStorageInfo();
     });
   }
 
@@ -172,6 +175,17 @@
   function colorLabel(id) {
     var c = window.Paper.COLORS[id] || window.Paper.COLORS.white;
     return c.label;
+  }
+
+  function preloadImages(pages) {
+    var jobs = (pages || []).filter(function (p) { return p.image; }).map(function (p) {
+      return new Promise(function (res) {
+        var im = window.Paper.getImage ? window.Paper.getImage(p, function () { res(); }) : null;
+        if (im) { res(); return; }
+        setTimeout(res, 1600);
+      });
+    });
+    return Promise.all(jobs);
   }
 
   function thumbFor(page, scale) {

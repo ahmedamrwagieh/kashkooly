@@ -1,5 +1,5 @@
 /* sw.js — كاش محلي كامل، الشغل بيشتغل أوفلاين بعد أول فتحة */
-var CACHE = 'kashkooli-v7';
+var CACHE = 'kashkooli-v8';
 
 var FILES = [
   './',
