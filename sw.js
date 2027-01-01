@@ -58,3 +58,5 @@ self.addEventListener('fetch', function (e) {
     })
   );
 });
+
+// v2
