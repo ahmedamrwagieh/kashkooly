@@ -136,6 +136,10 @@
     ctx.setTransform(S, 0, 0, S, 0, 0);
     ctx.clearRect(0, 0, DOC.W, DOC.H);
     window.Paper.render(ctx, { paper: this.page.paper, color: this.page.color, grid: this.grid });
+    if (window.Paper.drawImage) {
+      var self = this;
+      window.Paper.drawImage(ctx, this.page, function () { self.renderPaper(); });
+    }
   };
 
   Board.prototype.setPaper = function (paper, color) {

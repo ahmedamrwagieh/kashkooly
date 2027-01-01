@@ -12,6 +12,7 @@
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
     window.Paper.render(ctx, { paper: page.paper, color: page.color, grid: page.grid || 40 });
+    if (window.Paper.drawImage) window.Paper.drawImage(ctx, page);
 
     var helper = { drawShapePath: window.Board.prototype.drawShapePath };
     var strokes = page.strokes || [];

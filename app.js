@@ -28,6 +28,30 @@
     '#3D5A9A', '#6C5CE7', '#8B7BF0', '#9B3F6E', '#7A5230', '#2B7A78', '#F2E8C9', '#FFFFFF'
   ];
 
+  function hslToHex(h, s, l) {
+    h = ((h % 360) + 360) % 360; s = s / 100; l = l / 100;
+    var c = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    var m = l - c / 2;
+    var r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+    function hx(v) { var n = Math.round((v + m) * 255); return ('0' + Math.max(0, Math.min(255, n)).toString(16)).slice(-2); }
+    return ('#' + hx(r) + hx(g) + hx(b)).toUpperCase();
+  }
+
+  function paperColorKeys() {
+    var o = window.Paper.ORDER;
+    if (o && o.length) return o;
+    return Object.keys(window.Paper.COLORS);
+  }
+
+  function isDarkPaper(id) {
+    var c = window.Paper.COLORS[id];
+    return !!(c && c.dark);
+  }
+
   var S = Object.assign({}, DEFAULT_SETTINGS);
   var state = { pages: [], current: null, board: null, saveTimer: 0, menu: null };
   var els = {};
@@ -50,7 +74,9 @@
       'pagesCount', 'btnManagePages', 'setExpPng', 'setExpPdf', 'notebookChip', 'notebookChip2',
       'focusFab', 'focusMenu', 'focusExit', 'fmUndo', 'fmMore',
       'panelNewPage', 'newPageName', 'newPaperGrid', 'newPaperColors', 'newPageStart',
-      'newPageCancel', 'ruler'
+      'newPageCancel', 'ruler',
+      'nbGrid', 'btnNewNotebook', 'pagesTitle', 'panelNewNb', 'newNbName', 'newNbStart', 'newNbCancel',
+      'colorWheel', 'bigPalette', 'btnPickImage', 'btnClearImage', 'btnLockImage', 'imageFile'
     ].forEach(function (id) { els[id] = $(id) || document.createElement('div'); });
   }
 
@@ -112,14 +138,25 @@
   }
 
   function renderHome() {
-    return DB.allPages().then(function (pages) {
+    return Promise.all([DB.allNotebooks(), DB.allPages()]).then(function (r) {
+      var nbs = r[0] || [];
+      var all = r[1] || [];
+      if (!nbs.length) nbs = [{ id: 'nb-default', name: 'كشكول المذاكرة', order: 0 }];
+      state.notebooks = nbs;
+      var last = state.nb;
+      if (!last || !nbs.some(function (n) { return n.id === last; })) last = nbs[0].id;
+      state.nb = last;
+      state.allPages = all;
+      var pages = all.filter(function (p) { return nbOf(p) === state.nb; });
       state.pages = pages;
+      var cur = nbs.filter(function (n) { return n.id === state.nb; })[0];
+      if (els.notebookName) els.notebookName.textContent = (cur && cur.name) || 'كشكول';
+      renderNbGrid(nbs, all);
       var grid = els.pagesGrid;
       grid.innerHTML = '';
       els.emptyState.hidden = pages.length > 0;
       if (els.pagesCount) els.pagesCount.textContent = ar(pages.length) + ' صفحات';
       if (!pages.length) return;
-
       pages.forEach(function (p, i) {
         grid.appendChild(buildCard(p, i));
       });
@@ -280,7 +317,7 @@
 
     var colors = els.newPaperColors;
     colors.innerHTML = '';
-    ['white', 'cream', 'board'].forEach(function (key) {
+    paperColorKeys().forEach(function (key) {
       var b = document.createElement('button');
       b.className = 'paper-color' + (newPageDraft.color === key ? ' on' : '');
       b.dataset.color = key;
@@ -310,6 +347,7 @@
         name: name,
         paper: newPageDraft.paper,
         color: newPageDraft.color,
+        notebookId: state.nb || 'nb-default',
         grid: S.gridSize,
         strokes: [],
         texts: [],
@@ -328,6 +366,7 @@
         order: maxOrder + 1,
         paper: S.defaultPaper,
         color: 'white',
+        notebookId: state.nb || 'nb-default',
         grid: S.gridSize,
         strokes: [],
         texts: [],
@@ -348,7 +387,9 @@
       els.home.classList.add('hidden');
       els.draw.classList.remove('hidden');
       var idx = 0;
-      DB.allPages().then(function (ps) {
+      DB.allPages().then(function (allPages) {
+        var nbId = nbOf(page);
+        var ps = allPages.filter(function (x) { return nbOf(x) === nbId; });
         var i = ps.findIndex(function (p) { return p.id === id; });
         els.pageLabel.textContent = 'صفحة ' + ar(i + 1);
         if (els.notebookName2) els.notebookName2.textContent = state.current.name || ('صفحة ' + ar(i + 1));
@@ -359,8 +400,18 @@
       state.board.grid = page.grid || S.gridSize;
       state.board.textDir = S.textDir;
       state.board.setPage(page);
+      if (isDarkPaper(page.color)) {
+        var inkNow = (state.board.color || '').toUpperCase();
+        if (inkNow === '#1E1B2E' || inkNow === '#000000') {
+          state.board.setColor('#FFFFFF');
+          S.defaultColor = '#FFFFFF';
+          saveSettings();
+          syncToolUI();
+        }
+      }
       syncToolUI();
       updateUndoRedo();
+      if (typeof syncImageUI === 'function') syncImageUI();
       setFocus(true);
       if (els.ruler) { els.ruler.hidden = true; state.board.setRulerVisible(false); }
     });
@@ -481,7 +532,7 @@
 
     var colors = els.paperColors;
     colors.innerHTML = '';
-    ['white', 'cream', 'board'].forEach(function (key) {
+    paperColorKeys().forEach(function (key) {
       var b = document.createElement('button');
       b.className = 'paper-color';
       b.dataset.color = key;
@@ -517,6 +568,8 @@
     PALETTE.forEach(function (col) {
       pal.appendChild(swatch(col));
     });
+    buildBigPalette();
+    drawWheel();
     renderRecent();
     els.customColor.value = normalizeHex(state.board.color);
   }
@@ -807,6 +860,7 @@
   function openPaperPanel() {
     paperPending = { paper: state.current ? state.current.paper : S.defaultPaper, color: state.current ? state.current.color : 'white' };
     buildPaperPanel();
+    syncImageUI();
     openPanel('panelPaper');
   }
   function applyPaper() {
@@ -814,6 +868,15 @@
     var scope = els.paperScope.querySelector('.on');
     var all = scope && scope.dataset.v === 'all';
     state.board.setPaper(paperPending.paper, paperPending.color);
+    if (isDarkPaper(paperPending.color)) {
+      var ink = (state.board.color || '').toUpperCase();
+      if (ink === '#1E1B2E' || ink === '#000000') {
+        state.board.setColor('#FFFFFF');
+        S.defaultColor = '#FFFFFF';
+        saveSettings();
+        syncToolUI();
+      }
+    }
     state.current.paper = paperPending.paper;
     state.current.color = paperPending.color;
     if (all) {
@@ -923,6 +986,26 @@
   /* ---------- ربط الواجهة ---------- */
   function bind() {
     els.btnNewPage.addEventListener('click', openNewPageDialog);
+    if (els.btnNewNotebook) els.btnNewNotebook.addEventListener('click', function () { openNewNbDialog(); });
+    if (els.newNbStart) els.newNbStart.addEventListener('click', createNotebook);
+    if (els.newNbCancel) els.newNbCancel.addEventListener('click', function () { closePanels(); });
+    if (els.btnPickImage) els.btnPickImage.addEventListener('click', function () { if (els.imageFile) els.imageFile.click(); });
+    if (els.imageFile) els.imageFile.addEventListener('change', function () {
+      var f = els.imageFile.files && els.imageFile.files[0];
+      if (f) applyImageFile(f);
+      els.imageFile.value = '';
+    });
+    if (els.btnClearImage) els.btnClearImage.addEventListener('click', function () {
+      if (!state.current) return;
+      state.current.image = null; state.current.imageRect = null;
+      state.board.renderPaper(); scheduleSave(); syncImageUI();
+    });
+    if (els.btnLockImage) els.btnLockImage.addEventListener('click', function () {
+      if (!state.current || !state.current.image) return;
+      state.current.imageLock = !state.current.imageLock;
+      scheduleSave(); syncImageUI();
+      toast(state.current.imageLock ? 'الصورة اتقفلت' : 'الصورة مفتوحة');
+    });
     els.btnEmptyNew.addEventListener('click', openNewPageDialog);
     els.btnHomeSettings.addEventListener('click', function () { buildSettingsPanel(); openPanel('panelSettings'); });
     els.btnAbout.addEventListener('click', function () { openPanel('panelAbout'); });
@@ -1089,6 +1172,254 @@
     });
   }
 
+
+  /* ---------- الكشاكيل ---------- */
+  function nbOf(p) { return (p && p.notebookId) || 'nb-default'; }
+  var nbEditing = null;
+
+  function renderNbGrid(nbs, pages) {
+    var g = els.nbGrid;
+    if (!g) return;
+    g.innerHTML = '';
+    nbs.forEach(function (nb) {
+      var mine = pages.filter(function (p) { return nbOf(p) === nb.id; });
+      var card = document.createElement('div');
+      card.className = 'nb-card' + (nb.id === state.nb ? ' on' : '');
+      card.dataset.id = nb.id;
+
+      var thumb = document.createElement('div');
+      thumb.className = 'nb-thumb';
+      if (mine.length && window.Exporter) {
+        var c = window.Exporter.renderPage(mine[0], 0.13);
+        c.setAttribute('aria-hidden', 'true');
+        thumb.appendChild(c);
+      } else {
+        thumb.innerHTML = '<span class="nb-empty">فاضي</span>';
+      }
+
+      var meta = document.createElement('div');
+      meta.className = 'nb-meta';
+      var nm = document.createElement('div');
+      nm.className = 'nb-name';
+      nm.textContent = nb.name || 'كشكول';
+      var sub = document.createElement('div');
+      sub.className = 'nb-sub';
+      sub.textContent = ar(mine.length) + ' صفحة';
+      meta.appendChild(nm); meta.appendChild(sub);
+
+      var menuBtn = document.createElement('button');
+      menuBtn.className = 'page-menu nb-menu';
+      menuBtn.setAttribute('aria-label', 'خيارات الكشكول');
+      menuBtn.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>';
+      menuBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openNbMenu(menuBtn, nb);
+      });
+
+      card.appendChild(thumb);
+      card.appendChild(meta);
+      card.appendChild(menuBtn);
+      card.addEventListener('click', function () { switchNotebook(nb.id); });
+      g.appendChild(card);
+    });
+  }
+
+  function switchNotebook(id) {
+    state.nb = id;
+    DB.setMeta('lastNotebook', id);
+    return renderHome();
+  }
+
+  function openNbMenu(anchor, nb) {
+    closeCardMenu();
+    var m = document.createElement('div');
+    m.className = 'card-menu';
+    [
+      { t: 'سمّي الكشكول', fn: function () { openNewNbDialog(nb); } },
+      { t: 'احذف الكشكول', fn: function () { deleteNotebook(nb); }, danger: true }
+    ].forEach(function (it) {
+      var b = document.createElement('button');
+      b.textContent = it.t;
+      if (it.danger) b.className = 'danger';
+      b.addEventListener('click', function () { closeCardMenu(); it.fn(); });
+      m.appendChild(b);
+    });
+    document.body.appendChild(m);
+    var r = anchor.getBoundingClientRect();
+    m.style.position = 'fixed';
+    m.style.top = Math.min(window.innerHeight - 130, r.bottom + 6) + 'px';
+    m.style.right = Math.max(10, window.innerWidth - r.right) + 'px';
+    state.menu = m;
+    setTimeout(function () {
+      document.addEventListener('click', function onDoc() {
+        document.removeEventListener('click', onDoc);
+        closeCardMenu();
+      });
+    }, 10);
+  }
+
+  function openNewNbDialog(nb) {
+    nbEditing = nb || null;
+    var name = nb ? (nb.name || '') : 'كشكول جديد';
+    if (els.newNbName) els.newNbName.value = name;
+    openPanel('panelNewNb');
+    setTimeout(function () { try { els.newNbName.select(); } catch (e) {} }, 250);
+  }
+
+  function createNotebook() {
+    var name = ((els.newNbName && els.newNbName.value) || '').trim() || 'كشكول جديد';
+    if (nbEditing) {
+      var nb = nbEditing;
+      nbEditing = null;
+      nb.name = name;
+      return DB.putNotebook(nb).then(function () { closePanels(); return renderHome(); });
+    }
+    return DB.allNotebooks().then(function (nbs) {
+      var maxOrder = nbs.reduce(function (m, n) { return Math.max(m, n.order || 0); }, -1);
+      var fresh = {
+        id: 'nb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        name: name, order: maxOrder + 1, createdAt: Date.now()
+      };
+      return DB.putNotebook(fresh).then(function () {
+        closePanels();
+        state.nb = fresh.id;
+        DB.setMeta('lastNotebook', fresh.id);
+        return renderHome();
+      });
+    });
+  }
+
+  function deleteNotebook(nb) {
+    confirmDialog('حذف الكشكول', 'الكشكول وكل صفحاته هيتشالوا من على الجهاز خلاص. متأكد؟', 'احذف').then(function (ok) {
+      if (!ok) return;
+      DB.allPages().then(function (ps) {
+        var chain = Promise.resolve();
+        ps.filter(function (p) { return nbOf(p) === nb.id; }).forEach(function (p) {
+          chain = chain.then(function () { return DB.deletePage(p.id); });
+        });
+        return chain;
+      }).then(function () { return DB.deleteNotebook(nb.id); }).then(function () {
+        if (state.nb === nb.id) state.nb = null;
+        return renderHome();
+      });
+    });
+  }
+
+  /* ---------- عجلة الألوان والشبكة الكبيرة ---------- */
+  function buildBigPalette() {
+    var box = els.bigPalette;
+    if (!box) return;
+    box.innerHTML = '';
+    var hues = [0, 15, 30, 45, 60, 90, 120, 150, 180, 200, 220, 240, 265, 290, 315, 335];
+    hues.forEach(function (h) {
+      [{ s: 70, l: 35 }, { s: 80, l: 50 }, { s: 85, l: 66 }, { s: 90, l: 82 }].forEach(function (v) {
+        box.appendChild(swatch(hslToHex(h, v.s, v.l)));
+      });
+    });
+    ['#000000', '#1E1B2E', '#4A4660', '#6E6A85', '#9A96AD', '#C9C6D6', '#E8E6F0', '#FFFFFF'].forEach(function (c) {
+      box.appendChild(swatch(c));
+    });
+  }
+
+  function drawWheel() {
+    var c = els.colorWheel;
+    if (!c || !c.getContext) return;
+    var ctx = c.getContext('2d');
+    var size = c.width, r = size / 2;
+    ctx.clearRect(0, 0, size, size);
+    for (var a = 0; a < 360; a++) {
+      var s1 = (a - 1) * Math.PI / 180, s2 = (a + 1) * Math.PI / 180;
+      ctx.beginPath();
+      ctx.moveTo(r, r);
+      ctx.arc(r, r, r - 3, s1, s2);
+      ctx.closePath();
+      ctx.fillStyle = 'hsl(' + a + ', 85%, 50%)';
+      ctx.fill();
+    }
+    var g = ctx.createRadialGradient(r, r, 2, r, r, r - 3);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.55, 'rgba(255,255,255,.55)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.beginPath();
+    ctx.arc(r, r, r - 3, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+  }
+
+  function wheelPick(e, c) {
+    var rect = c.getBoundingClientRect();
+    var x = (e.clientX - rect.left) / rect.width * c.width;
+    var y = (e.clientY - rect.top) / rect.height * c.height;
+    var cx = c.width / 2, cy = c.height / 2;
+    var dx = x - cx, dy = y - cy;
+    var rr = Math.min(1, Math.hypot(dx, dy) / (c.width / 2));
+    var hue = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+    pickColor(hslToHex(hue, Math.round(rr * 85), 50));
+    var dot = els.wheelDot;
+    if (dot) {
+      dot.style.left = (rect.width / 2 + Math.cos(hue * Math.PI / 180) * rr * rect.width / 2) + 'px';
+      dot.style.top = (rect.height / 2 + Math.sin(hue * Math.PI / 180) * rr * rect.height / 2) + 'px';
+      dot.hidden = false;
+    }
+  }
+
+  function bindWheel() {
+    var c = els.colorWheel;
+    if (!c || !c.addEventListener) return;
+    c.addEventListener('pointerdown', function (e) {
+      try { c.setPointerCapture(e.pointerId); } catch (err) {}
+      wheelPick(e, c);
+      e.preventDefault();
+    }, { passive: false });
+    c.addEventListener('pointermove', function (e) {
+      if (e.buttons || e.pointerType === 'touch') { wheelPick(e, c); e.preventDefault(); }
+    }, { passive: false });
+  }
+
+  /* ---------- صورة الخلفية ---------- */
+  function fitImageRect(w, h) {
+    var W = DOC.W, H = DOC.H;
+    var s = Math.min(W / w, H / h);
+    var iw = Math.round(w * s), ih = Math.round(h * s);
+    return { x: Math.round((W - iw) / 2), y: Math.round((H - ih) / 2), w: iw, h: ih };
+  }
+
+  function applyImageFile(file) {
+    if (!file || !state.current) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var max = 1600;
+        var s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.naturalWidth * s));
+        c.height = Math.max(1, Math.round(im.naturalHeight * s));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        state.current.image = c.toDataURL('image/jpeg', 0.86);
+        state.current.imageRect = fitImageRect(c.width, c.height);
+        state.current.imageLock = false;
+        state.board.renderPaper();
+        scheduleSave();
+        syncImageUI();
+        toast('الصورة اتحطّت — اقفلها عشان تتثبت');
+      };
+      im.onerror = function () { toast('مقدرتش أقرا الصورة'); };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+
+  function syncImageUI() {
+    var p = state.current || {};
+    if (els.btnLockImage) {
+      els.btnLockImage.textContent = p.imageLock ? 'الصورة مقفولة ✓' : 'قفل الصورة';
+      els.btnLockImage.classList.toggle('on', !!p.imageLock);
+      els.btnLockImage.disabled = !p.image;
+    }
+    if (els.btnClearImage) els.btnClearImage.disabled = !p.image;
+  }
+
   /* ---------- تشغيل ---------- */
   function boot() {
     cacheEls();
@@ -1107,8 +1438,12 @@
       state.board.setWidth(S.defaultWidth);
       state.board.textDir = S.textDir;
       bind();
+      bindWheel();
       syncToolUI();
-      return renderHome();
+      return DB.getMeta('lastNotebook', null).then(function (nb) {
+        if (nb) state.nb = nb;
+        return renderHome();
+      });
     }).then(function () {
       if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
         navigator.serviceWorker.register('sw.js').catch(function () {});

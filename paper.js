@@ -5,10 +5,16 @@
   var DOC = window.DOC = { W: 1414, H: 1000 };
 
   var COLORS = {
-    white: { bg: '#FFFFFF', rule: 'rgba(30,27,46,.15)', strong: 'rgba(30,27,46,.30)', soft: 'rgba(30,27,46,.08)', margin: 'rgba(178,86,86,.35)', label: 'أبيض' },
-    cream: { bg: '#FBF5E6', rule: 'rgba(120,92,46,.22)', strong: 'rgba(120,92,46,.40)', soft: 'rgba(120,92,46,.10)', margin: 'rgba(178,86,86,.30)', label: 'كريمي' },
-    board: { bg: '#171A21', rule: 'rgba(255,255,255,.15)', strong: 'rgba(255,255,255,.28)', soft: 'rgba(255,255,255,.06)', margin: 'rgba(255,255,255,.22)', label: 'سبورة' }
+    white: { bg: '#FFFFFF', rule: 'rgba(30,27,46,.15)', strong: 'rgba(30,27,46,.30)', soft: 'rgba(30,27,46,.08)', margin: 'rgba(178,86,86,.35)', label: 'أبيض', dark: false },
+    cream: { bg: '#FBF5E6', rule: 'rgba(120,92,46,.22)', strong: 'rgba(120,92,46,.40)', soft: 'rgba(120,92,46,.10)', margin: 'rgba(178,86,86,.30)', label: 'كريمي', dark: false },
+    board: { bg: '#171A21', rule: 'rgba(255,255,255,.15)', strong: 'rgba(255,255,255,.28)', soft: 'rgba(255,255,255,.06)', margin: 'rgba(255,255,255,.22)', label: 'أسود', dark: true },
+    green: { bg: '#2E5E4E', rule: 'rgba(255,255,255,.16)', strong: 'rgba(255,255,255,.30)', soft: 'rgba(255,255,255,.07)', margin: 'rgba(255,255,255,.24)', label: 'أخضر سبورة', dark: true },
+    navy: { bg: '#1B2440', rule: 'rgba(255,255,255,.14)', strong: 'rgba(255,255,255,.28)', soft: 'rgba(255,255,255,.06)', margin: 'rgba(255,255,255,.22)', label: 'أزرق داكن', dark: true },
+    gray: { bg: '#E8E8EE', rule: 'rgba(30,27,46,.16)', strong: 'rgba(30,27,46,.30)', soft: 'rgba(30,27,46,.09)', margin: 'rgba(178,86,86,.28)', label: 'رمادي', dark: false },
+    red: { bg: '#7A2E36', rule: 'rgba(255,255,255,.16)', strong: 'rgba(255,255,255,.30)', soft: 'rgba(255,255,255,.07)', margin: 'rgba(255,255,255,.24)', label: 'أحمر', dark: true }
   };
+
+  var ORDER = ['white', 'cream', 'gray', 'board', 'green', 'navy', 'red'];
 
   var TYPES = [
     { id: 'blank', label: 'فاضي' },
@@ -143,11 +149,35 @@
     ctx.restore();
   }
 
+  /* ---------- صورة خلفية للصفحة ---------- */
+  var imgCache = {};
+  function drawImage(ctx, page, onReady) {
+    if (!page || !page.image) return false;
+    var im = imgCache[page.image];
+    if (!im) {
+      im = new Image();
+      im.onload = function () { if (onReady) onReady(); };
+      im.onerror = function () { if (onReady) onReady(); };
+      im.src = page.image;
+      imgCache[page.image] = im;
+      return false;
+    }
+    if (!im.complete || !im.naturalWidth) return false;
+    var r = page.imageRect || { x: 0, y: 0, w: DOC.W, h: DOC.H };
+    ctx.save();
+    if (page.imageOpacity != null) ctx.globalAlpha = page.imageOpacity;
+    ctx.drawImage(im, r.x, r.y, r.w, r.h);
+    ctx.restore();
+    return true;
+  }
+
   window.Paper = {
     DOC: DOC,
     COLORS: COLORS,
     TYPES: TYPES,
     render: render,
-    roundRect: roundRect
+    roundRect: roundRect,
+    drawImage: drawImage,
+    ORDER: ORDER
   };
 })();

@@ -54,7 +54,12 @@
 
   <div class="home-body">
     <div class="section-head">
-      <h2>جميع الصفحات</h2>
+      <h2>الكشاكيل</h2>
+      <button class="ghost-chip" id="btnNewNotebook">+ كشكول جديد</button>
+    </div>
+    <div class="nb-grid" id="nbGrid"></div>
+    <div class="section-head">
+      <h2 id="pagesTitle">صفحات الكشكول</h2>
       <span class="count-chip" id="pagesCount">٠ صفحات</span>
     </div>
     <div class="pages-grid" id="pagesGrid"></div>
@@ -252,6 +257,24 @@
 <!-- ======================= اللوحات ======================= -->
 <div class="scrim" id="scrim" hidden></div>
 
+<div class="sheet-panel" id="panelNewNb" hidden>
+  <div class="panel-grip"></div>
+  <div class="panel-head">
+    <h3>كشكول جديد</h3>
+    <button class="icon-btn sm" data-close="panelNewNb" aria-label="إغلاق">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="panel-body">
+    <div class="field-label">اسم الكشكول</div>
+    <input id="newNbName" class="text-input" type="text" value="كشكول جديد" maxlength="40" autocomplete="off">
+    <div class="panel-actions">
+      <button class="primary-btn wide" id="newNbStart">ابدأ</button>
+      <button class="ghost-btn wide" id="newNbCancel">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet-panel" id="panelNewPage" hidden>
   <div class="panel-grip"></div>
   <div class="panel-head">
@@ -286,6 +309,13 @@
     <div class="paper-grid" id="paperGrid"></div>
     <div class="field-label">لون الورق</div>
     <div class="paper-colors" id="paperColors"></div>
+    <div class="field-label">صورة الخلفية</div>
+    <div class="img-row">
+      <button class="ghost-btn" id="btnPickImage">ارفع صورة</button>
+      <button class="ghost-btn" id="btnClearImage">امسح الصورة</button>
+      <button class="chip-btn" id="btnLockImage">قفل الصورة</button>
+    </div>
+    <input type="file" id="imageFile" accept="image/*" hidden>
     <div class="field-label">تطبيق على</div>
     <div class="seg" id="paperScope">
       <button data-v="page" class="on">الصفحة دي</button>
@@ -307,6 +337,13 @@
     </button>
   </div>
   <div class="panel-body">
+    <div class="field-label">عجلة الألوان</div>
+    <div class="wheel-wrap">
+      <canvas id="colorWheel" width="440" height="440"></canvas>
+      <div class="wheel-dot" id="wheelDot"></div>
+    </div>
+    <div class="field-label">درجات جاهزة</div>
+    <div class="palette big" id="bigPalette"></div>
     <div class="palette" id="palette"></div>
     <div class="field-label">آخر الألوان</div>
     <div class="palette recent" id="recentColors"></div>

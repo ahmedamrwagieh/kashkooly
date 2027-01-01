@@ -3,7 +3,7 @@
   'use strict';
 
   var DB_NAME = 'saboora';
-  var DB_VER = 1;
+  var DB_VER = 2;
   var dbPromise = null;
 
   function open() {
@@ -11,7 +11,7 @@
     dbPromise = new Promise(function (resolve, reject) {
       if (!window.indexedDB) { reject(new Error('المتصفح مش بيدعم IndexedDB')); return; }
       var req = indexedDB.open(DB_NAME, DB_VER);
-      req.onupgradeneeded = function () {
+      req.onupgradeneeded = function (e) {
         var db = req.result;
         if (!db.objectStoreNames.contains('pages')) {
           var s = db.createObjectStore('pages', { keyPath: 'id' });
@@ -19,6 +19,20 @@
         }
         if (!db.objectStoreNames.contains('meta')) {
           db.createObjectStore('meta', { keyPath: 'k' });
+        }
+        if (!db.objectStoreNames.contains('notebooks')) {
+          db.createObjectStore('notebooks', { keyPath: 'id' });
+        }
+        if (e.oldVersion < 2) {
+          var tx = req.transaction;
+          tx.objectStore('notebooks').put({ id: 'nb-default', name: 'كشكول المذاكرة', order: 0, createdAt: Date.now() });
+          tx.objectStore('pages').openCursor().onsuccess = function (ev) {
+            var cur = ev.target.result;
+            if (!cur) return;
+            var pv = cur.value;
+            if (!pv.notebookId) { pv.notebookId = 'nb-default'; cur.update(pv); }
+            cur.continue();
+          };
         }
       };
       req.onsuccess = function () { resolve(req.result); };
@@ -75,6 +89,23 @@
 
     setMeta: function (key, value) {
       return store('meta', 'readwrite').then(function (s) { return wrap(s.put({ k: key, v: value })); });
+    },
+
+    allNotebooks: function () {
+      return store('notebooks', 'readonly').then(function (s) { return wrap(s.getAll()); })
+        .then(function (rows) {
+          rows = rows || [];
+          rows.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+          return rows;
+        });
+    },
+
+    putNotebook: function (nb) {
+      return store('notebooks', 'readwrite').then(function (s) { return wrap(s.put(nb)); });
+    },
+
+    deleteNotebook: function (id) {
+      return store('notebooks', 'readwrite').then(function (s) { return wrap(s.delete(id)); });
     },
 
     /* حجم التخزين المستخدم (تقريبي) */
