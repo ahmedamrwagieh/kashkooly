@@ -673,3 +673,8 @@ body.zen #zoomHud{left:auto;right:14px;bottom:14px}
 .img-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .img-row .ghost-btn,.img-row .chip-btn{flex:1 1 auto;min-height:40px}
 .img-row .chip-btn.on{background:var(--primary-soft);color:var(--primary);font-weight:700}
+
+.pdf-row{margin:10px 0 4px}
+.pdf-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;border-radius:14px;border:2px dashed var(--primary);background:var(--primary-soft);color:var(--primary);font-weight:700;font-size:15px;padding:8px 12px}
+.pdf-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.pdf-btn:active{background:var(--primary);color:#fff}

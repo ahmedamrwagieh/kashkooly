@@ -286,15 +286,17 @@
   <div class="panel-body">
     <div class="field-label">اسم الصفحة</div>
     <input id="newPageName" class="text-input" type="text" value="صفحة جديدة" maxlength="40" autocomplete="off">
+    <div class="pdf-row">
+      <button class="pdf-btn" id="btnPickPdf">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <span>ارفع ملف PDF وحوّله لصفحات</span>
+      </button>
+    </div>
+    <input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden>
     <div class="field-label">الورق</div>
     <div class="paper-grid" id="newPaperGrid"></div>
     <div class="field-label">لون الورق</div>
     <div class="paper-colors" id="newPaperColors"></div>
-    <div class="field-label">أو من ملف PDF</div>
-    <div class="img-row">
-      <button class="ghost-btn" id="btnPickPdf">ارفع PDF</button>
-    </div>
-    <input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden>
     <div class="panel-actions">
       <button class="primary-btn wide" id="newPageStart">ابدأ</button>
       <button class="ghost-btn wide" id="newPageCancel">إلغاء</button>
