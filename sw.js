@@ -1,5 +1,5 @@
 /* sw.js — كاش محلي كامل، الشغل بيشتغل أوفلاين بعد أول فتحة */
-var CACHE = 'kashkooli-v1';
+var CACHE = 'kashkooli-v2';
 
 var FILES = [
   './',
@@ -32,9 +32,14 @@ self.addEventListener('fetch', function (e) {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
+    // الشبكة الأول عشان التحديثات توصل، والكاش بديل لما النت يقطع
     e.respondWith(
-      caches.match('./index.html').then(function (hit) {
-        return hit || fetch(req).catch(function () { return caches.match('./'); });
+      fetch(req, { cache: 'no-store' }).then(function (res) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
+        return res;
+      }).catch(function () {
+        return caches.match('./index.html').then(function (hit) { return hit || caches.match('./'); });
       })
     );
     return;
