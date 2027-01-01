@@ -1,12 +1,16 @@
 /* sw.js — كاش محلي كامل، الشغل بيشتغل أوفلاين بعد أول فتحة */
-var CACHE = 'kashkooli-v2';
+var CACHE = 'kashkooli-v4';
 
 var FILES = [
   './',
   './index.html',
-  './manifest.webmanifest',
-  './icon-192.png',
-  './icon-512.png'
+  './style.css',
+  './db.js',
+  './paper.js',
+  './board.js',
+  './export.js',
+  './app.js',
+  './manifest.webmanifest'
 ];
 
 self.addEventListener('install', function (e) {
@@ -58,5 +62,3 @@ self.addEventListener('fetch', function (e) {
     })
   );
 });
-
-// v2
