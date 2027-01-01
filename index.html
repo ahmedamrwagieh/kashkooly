@@ -290,6 +290,11 @@
     <div class="paper-grid" id="newPaperGrid"></div>
     <div class="field-label">لون الورق</div>
     <div class="paper-colors" id="newPaperColors"></div>
+    <div class="field-label">أو من ملف PDF</div>
+    <div class="img-row">
+      <button class="ghost-btn" id="btnPickPdf">ارفع PDF</button>
+    </div>
+    <input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden>
     <div class="panel-actions">
       <button class="primary-btn wide" id="newPageStart">ابدأ</button>
       <button class="ghost-btn wide" id="newPageCancel">إلغاء</button>
@@ -495,6 +500,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
+<script src="pdf.min.js"></script>
 <script src="db.js"></script>
 <script src="paper.js"></script>
 <script src="board.js"></script>

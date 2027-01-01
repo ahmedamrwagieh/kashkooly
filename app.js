@@ -76,7 +76,8 @@
       'panelNewPage', 'newPageName', 'newPaperGrid', 'newPaperColors', 'newPageStart',
       'newPageCancel', 'ruler',
       'nbGrid', 'btnNewNotebook', 'pagesTitle', 'panelNewNb', 'newNbName', 'newNbStart', 'newNbCancel',
-      'colorWheel', 'bigPalette', 'btnPickImage', 'btnClearImage', 'btnLockImage', 'imageFile'
+      'colorWheel', 'bigPalette', 'btnPickImage', 'btnClearImage', 'btnLockImage', 'imageFile',
+      'btnPickPdf', 'pdfFile'
     ].forEach(function (id) { els[id] = $(id) || document.createElement('div'); });
   }
 
@@ -233,6 +234,7 @@
       { t: 'افتح الصفحة', fn: function () { openPage(page.id); } },
       { t: 'حرّك لليمين', fn: function () { movePage(page, -1); }, hide: index === 0 },
       { t: 'حرّك للشمال', fn: function () { movePage(page, 1); }, hide: index === state.pages.length - 1 },
+      { t: 'أضف صفحات PDF', fn: function () { if (els.pdfFile) els.pdfFile.click(); } },
       { t: 'احذف الصفحة', fn: function () { deletePage(page); }, danger: true }
     ];
     items.forEach(function (it) {
@@ -1000,6 +1002,15 @@
       state.current.image = null; state.current.imageRect = null;
       state.board.renderPaper(); scheduleSave(); syncImageUI();
     });
+    if (els.btnPickPdf) els.btnPickPdf.addEventListener('click', function () {
+      closePanels();
+      if (els.pdfFile) els.pdfFile.click();
+    });
+    if (els.pdfFile) els.pdfFile.addEventListener('change', function () {
+      var f = els.pdfFile.files && els.pdfFile.files[0];
+      if (f) importPdf(f);
+      els.pdfFile.value = '';
+    });
     if (els.btnLockImage) els.btnLockImage.addEventListener('click', function () {
       if (!state.current || !state.current.image) return;
       state.current.imageLock = !state.current.imageLock;
@@ -1418,6 +1429,89 @@
       els.btnLockImage.disabled = !p.image;
     }
     if (els.btnClearImage) els.btnClearImage.disabled = !p.image;
+  }
+
+
+  /* ---------- استيراد PDF (pdf.js محلي) ---------- */
+  var pdfBusy = false;
+  var PDF_MAX = 50;
+
+  function importPdf(file) {
+    if (!file || pdfBusy) return;
+    if (!window.pdfjsLib) { toast('مكتبة PDF مش محمّلة — جرّب تحدّث الصفحة', 3500); return; }
+    if (file.size > 45 * 1024 * 1024) { toast('الملف كبير أوي (أكتر من ٤٥ ميجا)', 4000); return; }
+    pdfBusy = true;
+    try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js'; } catch (e) {}
+    var fr = new FileReader();
+    fr.onerror = function () { pdfBusy = false; toast('مش قادر أقرا الملف', 3500); };
+    fr.onload = function () {
+      var task = window.pdfjsLib.getDocument({ data: new Uint8Array(fr.result) });
+      task.promise.then(function (doc) {
+        var total = Math.min(doc.numPages, PDF_MAX);
+        if (doc.numPages > PDF_MAX) {
+          toast('الملف فيه ' + ar(doc.numPages) + ' صفحة — هنحوّل أول ' + ar(PDF_MAX) + ' بس', 4500);
+        }
+        var base = String(file.name || 'PDF').replace(/\.pdf$/i, '');
+        return DB.allPages().then(function (all) {
+          var maxOrder = all.reduce(function (m, p) { return Math.max(m, p.order || 0); }, -1);
+          var chain = Promise.resolve();
+          var made = [];
+          for (var i = 1; i <= total; i++) {
+            (function (n) {
+              chain = chain.then(function () {
+                toast('جاري التحويل ' + ar(n) + ' من ' + ar(total), 8000);
+                return doc.getPage(n).then(function (pg) {
+                  var v1 = pg.getViewport({ scale: 1 });
+                  var scale = Math.min(2.2, 1600 / v1.width);
+                  var vp = pg.getViewport({ scale: scale });
+                  var c = document.createElement('canvas');
+                  c.width = Math.max(1, Math.round(vp.width));
+                  c.height = Math.max(1, Math.round(vp.height));
+                  var ctx = c.getContext('2d');
+                  ctx.fillStyle = '#FFFFFF';
+                  ctx.fillRect(0, 0, c.width, c.height);
+                  return pg.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+                    var pg2 = {
+                      id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                      order: maxOrder + n,
+                      name: base + ' • ' + ar(n),
+                      paper: 'blank',
+                      color: 'white',
+                      notebookId: state.nb || 'nb-default',
+                      grid: S.gridSize,
+                      strokes: [],
+                      texts: [],
+                      image: c.toDataURL('image/jpeg', 0.86),
+                      imageRect: fitImageRect(c.width, c.height),
+                      imageLock: true,
+                      fromPdf: true,
+                      createdAt: Date.now(),
+                      updatedAt: Date.now()
+                    };
+                    return DB.putPage(pg2).then(function () { made.push(pg2.id); });
+                  });
+                });
+              });
+            })(i);
+          }
+          return chain.then(function () {
+            pdfBusy = false;
+            toast('اتحوّلت ' + ar(made.length) + ' صفحة', 3000);
+            return renderHome().then(function () {
+              if (made.length) return openPage(made[0]);
+            });
+          }).catch(function (err) {
+            pdfBusy = false;
+            toast('وقف التحويل عند صفحة ' + ar(made.length + 1) + ' — جرّب ملف تاني', 4500);
+            return renderHome();
+          });
+        });
+      }).catch(function () {
+        pdfBusy = false;
+        toast('مش قادر أفتح الملف — يمكن PDF مش سليم', 4000);
+      });
+    };
+    fr.readAsArrayBuffer(file);
   }
 
   /* ---------- تشغيل ---------- */

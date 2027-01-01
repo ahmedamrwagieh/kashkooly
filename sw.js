@@ -1,5 +1,5 @@
 /* sw.js — كاش محلي كامل، الشغل بيشتغل أوفلاين بعد أول فتحة */
-var CACHE = 'kashkooli-v5';
+var CACHE = 'kashkooli-v6';
 
 var FILES = [
   './',
@@ -10,7 +10,9 @@ var FILES = [
   './board.js',
   './export.js',
   './app.js',
-  './manifest.webmanifest'
+  './manifest.webmanifest',
+  './pdf.min.js',
+  './pdf.worker.min.js'
 ];
 
 self.addEventListener('install', function (e) {
